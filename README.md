@@ -129,37 +129,6 @@ the application boundary. Downgrade is intentionally blocked: restore a backup.
 4. Verify the full evidence-to-remediation flow and document any remaining gaps
    before connecting the frontend.
 
-## Existing API inventory
-
-Except for `/health`, all paths below have the `/api/v1` prefix. Interactive
-schemas are available at `/docs`; all except health and registration/login/refresh
-require an access token. The latter authentication endpoints are rate limited.
-
-- `GET /health` and `GET /api/v1/health`.
-- `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`;
-  `GET /auth/me`.
-- `GET, POST /organization/users`; `PATCH /organization/users/{user_id}/role`,
-  `/organization/users/{user_id}/active` (Admin only).
-- `GET /framework-definitions` (shared read-only reference definitions).
-- `GET, POST /assets`; `GET, PUT, DELETE /assets/{asset_id}`.
-- `GET, POST /frameworks`; `GET /frameworks/{framework_id}`,
-  `/frameworks/{framework_id}/controls`, `/frameworks/{framework_id}/summary`.
-- `GET, POST /controls`; `GET, PUT, DELETE /controls/{control_id}`.
-- `GET, POST /evidence`; `GET /evidence/{evidence_id}`.
-- `GET /evaluations`; `POST /evaluations/evidence/{evidence_id}`.
-- `GET /findings`, `/findings/{finding_id}`; `PATCH /findings/{finding_id}/status`.
-- `PATCH /findings/{finding_id}/assignee` (Admin only).
-- `GET /drift`, `/mappings/evidence/{evidence_id}`, `/audit/logs`.
-- `POST /remediation/findings/{finding_id}`, `/remediation/actions/{finding_id}`.
-- `GET /remediation/tasks`; `PATCH /remediation/tasks/{task_id}` (assigned users).
-- `GET /analytics/dashboard`, `/analytics/compliance-score`,
-  `/analytics/control-summary`, `/analytics/finding-summary`,
-  `/analytics/drift-summary`, `/analytics/compliance-trends`,
-  `/analytics/finding-trends`.
-- `GET, POST /jobs`, `/scheduler/jobs`; `GET /jobs/{job_id}`,
-  `/scheduler/jobs/{job_id}`; `POST /jobs/{job_id}/run` (simulation only).
-- `POST /demo/seed`, `/demo/collect-evidence`, `/demo/run-compliance-check`,
-  `/demo/simulate-drift` (simulated data).
 
 ## Overview
 
