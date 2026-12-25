@@ -24,15 +24,25 @@ class RuleEngine:
         return False
 
     def _evaluate_rule(self, rule: dict, facts: dict) -> tuple[str, str]:
+        if not isinstance(rule, dict):
+            return "UNKNOWN", "Rule is not structured correctly."
         field = rule.get("field")
         operator = rule.get("operator")
         expected = rule.get("expected")
-        if field is None or operator is None:
+        if not isinstance(field, str) or operator not in {"equals", "not_equals", "greater_than", "less_than", "exists", "contains"}:
             return "UNKNOWN", "Rule is not structured correctly."
         actual = self._get_value(facts, field)
         if operator == "exists":
             return ("PASS", "Field exists.") if actual is not None else ("FAIL", f"Field '{field}' is missing.")
-        if self._matches_operator(actual, operator, expected):
+        if actual is None or "expected" not in rule:
+            return "UNKNOWN", f"Field '{field}' or expected value is unavailable."
+        if operator in {"equals", "not_equals"} and isinstance(actual, bool) != isinstance(expected, bool):
+            return "UNKNOWN", f"Field '{field}' has an incompatible value."
+        try:
+            matches = self._matches_operator(actual, operator, expected)
+        except (TypeError, ValueError):
+            return "UNKNOWN", f"Field '{field}' has an incompatible value."
+        if matches:
             return "PASS", f"Condition '{field} {operator} {expected}' passed."
         return "FAIL", f"Condition '{field} {operator} {expected}' failed (actual: {actual})."
 
@@ -43,6 +53,8 @@ class RuleEngine:
             condition = rule_definition["if"]
             then_rule = rule_definition["then"]
             condition_status, _ = self._evaluate_rule(condition, facts)
+            if condition_status == "UNKNOWN":
+                return {"status": "UNKNOWN", "reason": "Conditional rule could not be evaluated with the available evidence.", "evaluated_at": datetime.utcnow().isoformat()}
             if condition_status != "PASS":
                 return {
                     "status": "PASS",
@@ -55,9 +67,12 @@ class RuleEngine:
             status, reason = self._evaluate_rule(rule_definition, facts)
             return {"status": status, "reason": reason, "evaluated_at": datetime.utcnow().isoformat()}
         if "all_of" in rule_definition:
+            if not isinstance(rule_definition["all_of"], list) or not rule_definition["all_of"]:
+                return {"status": "UNKNOWN", "reason": "Composite rule must contain sub-rules."}
             results = [self.evaluate(item, facts) for item in rule_definition["all_of"]]
             if all(item["status"] == "PASS" for item in results):
                 return {"status": "PASS", "reason": "All sub-rules passed.", "evaluated_at": datetime.utcnow().isoformat()}
             failed_reason = "; ".join(item["reason"] for item in results if item["status"] != "PASS")
-            return {"status": "FAIL", "reason": failed_reason, "evaluated_at": datetime.utcnow().isoformat()}
+            status = "FAIL" if any(item["status"] == "FAIL" for item in results) else "UNKNOWN"
+            return {"status": status, "reason": failed_reason, "evaluated_at": datetime.utcnow().isoformat()}
         return {"status": "UNKNOWN", "reason": "Unsupported rule structure.", "evaluated_at": datetime.utcnow().isoformat()}

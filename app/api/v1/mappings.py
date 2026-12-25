@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
 from app.models.evidence import Evidence
-from app.services.mapping_service import MappingService
+from app.models.control import Control
+from app.models.mapping import EvidenceControlMapping
 
 router = APIRouter()
 
@@ -15,11 +16,13 @@ def list_mappings_for_evidence(evidence_id: str, db: Session = Depends(get_db)):
     evidence = db.query(Evidence).filter(Evidence.id == evidence_id).first()
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found")
-    controls = MappingService(db).get_mapped_controls(evidence_id)
+    rows = (db.query(EvidenceControlMapping, Control)
+            .join(Control, Control.id == EvidenceControlMapping.control_id)
+            .filter(EvidenceControlMapping.evidence_id == evidence_id).all())
     return [{
         "control_id": control.control_id,
         "name": control.name,
         "category": control.category,
         "description": control.description,
-        "status": "AUTO_MAPPED" if evidence.embedding and control.embedding else "REVIEW_REQUIRED",
-    } for control in controls]
+        "status": mapping.mapping_status,
+    } for mapping, control in rows]

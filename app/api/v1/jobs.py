@@ -69,11 +69,12 @@ def get_scheduler_job(job_id: str, db: Session = Depends(get_db)):
 def run_job(job_id: str, db: Session = Depends(get_db)):
     service = JobService(db)
     job = service.start_job(job_id)
-    summary = f"Job {job.name} executed successfully."
+    summary = f"Simulated job {job.name}; no scheduled work was executed."
     completed = service.complete_job(job.id, result_summary=summary)
     return {
         "id": completed.id,
         "name": completed.name,
         "status": completed.status,
         "result_summary": completed.result_summary,
+        "simulated": True,
     }

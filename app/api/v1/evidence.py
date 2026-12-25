@@ -31,7 +31,7 @@ def create_evidence(payload: dict, background_tasks: BackgroundTasks, db: Sessio
         "collected_at": datetime.utcnow(),
     })
     AuditRepository(db).log("EVIDENCE_COLLECTED", "EVIDENCE", evidence.id, {"hash": evidence_hash})
-    background_tasks.add_task(process_evidence, evidence.id)
+    background_tasks.add_task(process_evidence, evidence.id, db.info["organization_id"])
     return {"id": evidence.id, "evidence_hash": evidence_hash, "status": evidence.processing_status}
 
 

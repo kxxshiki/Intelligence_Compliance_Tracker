@@ -12,8 +12,8 @@ class OllamaProvider(LLMProvider):
     def generate_remediation(self, context: str) -> str:
         response = httpx.post(
             f"{self.base_url}/api/generate",
-            json={"model": self.model, "prompt": context, "stream": False},
-            timeout=20,
+            json={"model": self.model, "prompt": context, "stream": False, "format": "json"},
+            timeout=settings.ollama_timeout_seconds,
         )
         response.raise_for_status()
         payload = response.json()

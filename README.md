@@ -1,5 +1,166 @@
 # Intelligent Continuous Compliance & Evidence Automation Platform
 
+> **Current security status:** Authentication and application-level tenant
+> scoping are implemented for the API, but this remains a development project,
+> not a deployment-ready security product. See the limitations below before use.
+> Several features in the roadmap below are plans, not implemented capabilities.
+
+## Current backend assessment
+
+- Implemented: FastAPI endpoints for controls, assets, evidence, evaluations,
+  findings, drift, frameworks, mappings, remediation, audit records, analytics,
+  jobs and a simulated demo. The rule engine determines compliance status.
+- Partially implemented: evidence processing, structured rule matching, trends,
+  audit events, remediation advice and framework mapping. LLM advice is optional;
+  if unavailable or invalid, the response explicitly identifies deterministic
+  fallback guidance. Semantic embedding models must already be available locally;
+  no synthetic embedding is substituted when a model is unavailable. Unmatched
+  evidence is marked `NEEDS_MAPPING`.
+- Structured rule matching now considers matching subject categories and fact
+  names. Existing `AUTO_MAPPED` semantic suggestions are not treated as approved
+  control mappings for evaluation; a human-review workflow is still needed.
+- Implemented in Phase 2: organization registration, Argon2 password hashes,
+  short-lived JWT access tokens, rotating and revocable JWT refresh sessions,
+  Admin/User permissions, scoped ORM access, assignment checks and Alembic migration.
+- Missing: durable scheduling and locking, notifications, real
+  report exports, complete risk scoring, RAG over verified versioned documents,
+  and most requested AI analysis capabilities. Audit logs are not tamper-proof.
+- The existing job runner is a simulation: it records a completed job but does
+  not perform scheduled work. Remediation actions affect only the simulated
+  environment. Neither feature is a production automation system.
+- AI outputs are untrusted suggestions for human review. Redaction and prompt
+  boundaries reduce exposure but do not guarantee detection of all secrets or
+  prompt injection; raw evidence is not sent by the remediation assistant.
+
+## Backend setup
+
+Use Python 3.10 or later and install the existing pinned dependencies:
+
+```powershell
+cd "C:\Users\Win11\OneDrive\Desktop\code\Cyber Tracker"
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+# Set JWT_SECRET_KEY in .env to a privately generated random value of at least 32 bytes.
+# Back up existing databases first; see the migration section below.
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+The API documentation is available at `http://127.0.0.1:8000/docs`. SQLite is
+the example default; PostgreSQL requires a configured database and pgvector
+extension installed by the database administrator before running migrations.
+`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, and `OLLAMA_TIMEOUT_SECONDS` configure the
+optional local Ollama integration. No API key is required for that provider.
+The model must be installed separately. If it is unavailable or returns invalid
+JSON, remediation advice reports `source: deterministic_fallback`.
+`CORS_ORIGINS` is a JSON array of allowed frontend origins. CORS is not a
+substitute for authentication or network access controls.
+
+Run tests with `python -m pytest -q`. Tests always use their own temporary SQLite
+database, regardless of `DATABASE_URL`; they do not target the existing project
+or test database. Application startup requires the database to be at the current
+Alembic revision and does not automatically migrate or seed existing data.
+
+## Authentication and permissions
+
+`POST /api/v1/auth/register` accepts `email`, `password` (12–128 characters),
+and `organization_name`. It creates a **new** organization and its initial
+administrator; it does not let a caller join or become admin of an existing one.
+It returns a short-lived access JWT and a rotating refresh JWT. Use the access
+token as `Authorization: Bearer <access_token>`. `POST /auth/login` accepts
+email and password. `POST /auth/refresh` accepts `refresh_token` and revokes
+the old session; `POST /auth/logout` revokes the current session, including its
+refresh token. `GET /auth/me` reports the verified membership. Do not log tokens.
+
+Admins can create and list members with `/api/v1/organization/users`, change a
+member's role or active status, and assign findings. A User can view controls,
+frameworks and evidence in their organization, upload evidence, view assigned
+findings and list/update remediation tasks for those findings. Admin-only routes
+include evaluations, analytics, audit, drift and management operations. Read-only
+shared reference control definitions are available at `/framework-definitions`;
+each organization's control and framework records remain separate. Demo routes
+require Admin and are unavailable unless `APP_ENV=development`.
+
+**Limitations:** rate limiting is in-memory and per process, so it is not a
+distributed deployment control; use a shared limiter and trusted reverse proxy
+for a multi-worker deployment. Tenant scoping is enforced in application ORM
+sessions, not PostgreSQL row-level security. Raw SQL and bulk writes are blocked
+in those sessions; new code must continue using the scoped session. Audit logs
+are not tamper-proof. Registration is open to creation of new organizations;
+there is no email verification, password reset, invitation acceptance or MFA.
+Unauthenticated failure events have no verified organization and are not exposed
+through organization audit APIs; a database operator must inspect them separately.
+User email is globally unique and login currently selects the first active
+membership. Use TLS, appropriate secret management and independent security
+review before any real deployment. These controls do not establish production
+readiness.
+
+## Migration and legacy data
+
+`alembic upgrade head` is an explicit operation and was tested on a copy, not
+applied to the existing project database. Stop all writers and create and verify
+a SQLite backup (including recovery of any journal/WAL through SQLite's backup
+mechanism) or a PostgreSQL backup before upgrading. Do not manually delete a
+SQLite journal. For PostgreSQL, provision pgvector first. Test the backup and
+migration on a separate copy before running the command against the intended DB.
+
+Revision `0001_phase2` adds identity tables, tenant columns, assignments and
+remediation status. Existing tenant-owned rows retain `organization_id = NULL`:
+they are quarantined and unavailable through tenant APIs. No registrant is
+assigned ownership of those records. To recover them, an operator must first
+inventory and independently establish ownership of every related record,
+review cross-record references and unique control codes, then use a separately
+reviewed, audited migration after another backup. An automatic adoption tool is
+not yet provided; do not bulk-assign unknown legacy records. Legacy SQLite
+tables receive nullable indexed ownership columns without database-level
+foreign-key constraints on those added columns; tenant session checks remain
+the application boundary. Downgrade is intentionally blocked: restore a backup.
+
+## Priority implementation plan
+
+1. Review and harden tenant enforcement, legacy ownership recovery, authentication
+   rate limits and audit retention for the intended deployment environment.
+2. Add durable transactional processing, deduplication and scheduling, then
+   complete risk assessment, alerts, reporting, and audit coverage.
+3. Add trusted versioned framework document ingestion and grounded AI workflows,
+   then address rate limits, pagination, API schemas, and deployment hardening.
+4. Verify the full evidence-to-remediation flow and document any remaining gaps
+   before connecting the frontend.
+
+## Existing API inventory
+
+Except for `/health`, all paths below have the `/api/v1` prefix. Interactive
+schemas are available at `/docs`; all except health and registration/login/refresh
+require an access token. The latter authentication endpoints are rate limited.
+
+- `GET /health` and `GET /api/v1/health`.
+- `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`;
+  `GET /auth/me`.
+- `GET, POST /organization/users`; `PATCH /organization/users/{user_id}/role`,
+  `/organization/users/{user_id}/active` (Admin only).
+- `GET /framework-definitions` (shared read-only reference definitions).
+- `GET, POST /assets`; `GET, PUT, DELETE /assets/{asset_id}`.
+- `GET, POST /frameworks`; `GET /frameworks/{framework_id}`,
+  `/frameworks/{framework_id}/controls`, `/frameworks/{framework_id}/summary`.
+- `GET, POST /controls`; `GET, PUT, DELETE /controls/{control_id}`.
+- `GET, POST /evidence`; `GET /evidence/{evidence_id}`.
+- `GET /evaluations`; `POST /evaluations/evidence/{evidence_id}`.
+- `GET /findings`, `/findings/{finding_id}`; `PATCH /findings/{finding_id}/status`.
+- `PATCH /findings/{finding_id}/assignee` (Admin only).
+- `GET /drift`, `/mappings/evidence/{evidence_id}`, `/audit/logs`.
+- `POST /remediation/findings/{finding_id}`, `/remediation/actions/{finding_id}`.
+- `GET /remediation/tasks`; `PATCH /remediation/tasks/{task_id}` (assigned users).
+- `GET /analytics/dashboard`, `/analytics/compliance-score`,
+  `/analytics/control-summary`, `/analytics/finding-summary`,
+  `/analytics/drift-summary`, `/analytics/compliance-trends`,
+  `/analytics/finding-trends`.
+- `GET, POST /jobs`, `/scheduler/jobs`; `GET /jobs/{job_id}`,
+  `/scheduler/jobs/{job_id}`; `POST /jobs/{job_id}/run` (simulation only).
+- `POST /demo/seed`, `/demo/collect-evidence`, `/demo/run-compliance-check`,
+  `/demo/simulate-drift` (simulated data).
+
 ## Overview
 
 The **Intelligent Continuous Compliance & Evidence Automation Platform** is a backend-focused cybersecurity compliance project designed to automate the collection of technical evidence, evaluate compliance controls continuously, detect configuration drift, generate findings, and maintain a complete audit history.

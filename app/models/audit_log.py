@@ -5,10 +5,10 @@ from datetime import datetime
 from sqlalchemy import DateTime, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import BaseModel
+from app.models.base import BaseModel, TenantMixin
 
 
-class AuditLog(BaseModel):
+class AuditLog(TenantMixin, BaseModel):
     __tablename__ = "audit_logs"
 
     event_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

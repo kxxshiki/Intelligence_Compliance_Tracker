@@ -5,10 +5,10 @@ from datetime import datetime
 from sqlalchemy import DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import BaseModel
+from app.models.base import BaseModel, TenantMixin
 
 
-class Job(BaseModel):
+class Job(TenantMixin, BaseModel):
     __tablename__ = "jobs"
 
     name: Mapped[str] = mapped_column(String(128), nullable=False, index=True)

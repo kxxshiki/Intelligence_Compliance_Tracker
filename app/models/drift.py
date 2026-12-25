@@ -5,10 +5,10 @@ from datetime import datetime
 from sqlalchemy import DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import BaseModel
+from app.models.base import BaseModel, TenantMixin
 
 
-class Drift(BaseModel):
+class Drift(TenantMixin, BaseModel):
     __tablename__ = "drift"
 
     control_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

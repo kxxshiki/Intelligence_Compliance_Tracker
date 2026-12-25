@@ -7,8 +7,16 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
 from app.repositories.framework_repository import FrameworkRepository
+from app.core.constants import CONTROL_SEED
 
 router = APIRouter()
+
+
+@router.get("/framework-definitions")
+def shared_framework_definitions():
+    """Read-only shared reference definitions; organization controls are separate copies."""
+    return [{"control_id": item["control_id"], "name": item["name"], "framework": item["framework"],
+             "category": item["category"], "description": item["description"]} for item in CONTROL_SEED]
 
 
 @router.get("/frameworks")

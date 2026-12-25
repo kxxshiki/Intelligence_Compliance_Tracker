@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import DateTime, JSON, String
+from sqlalchemy import DateTime, ForeignKey, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -37,3 +37,8 @@ class TimestampMixin:
 
 class BaseModel(Base, UUIDMixin, TimestampMixin):
     __abstract__ = True
+
+
+class TenantMixin:
+    # NULL preserves and quarantines legacy records until explicitly assigned.
+    organization_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True, index=True)

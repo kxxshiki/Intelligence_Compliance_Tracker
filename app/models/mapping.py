@@ -5,10 +5,10 @@ from datetime import datetime
 from sqlalchemy import DateTime, Float, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import BaseModel
+from app.models.base import BaseModel, TenantMixin
 
 
-class EvidenceControlMapping(BaseModel):
+class EvidenceControlMapping(TenantMixin, BaseModel):
     __tablename__ = "mappings"
 
     evidence_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)

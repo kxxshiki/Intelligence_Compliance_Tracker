@@ -13,3 +13,5 @@ pytest-asyncio==0.25.0
 python-multipart==0.0.1
 numpy==1.26.4
 sentence-transformers==3.3.1
+PyJWT==2.13.0
+argon2-cffi==25.1.0

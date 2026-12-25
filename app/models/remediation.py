@@ -3,10 +3,10 @@ from __future__ import annotations
 from sqlalchemy import JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import BaseModel
+from app.models.base import BaseModel, TenantMixin
 
 
-class Remediation(BaseModel):
+class Remediation(TenantMixin, BaseModel):
     __tablename__ = "remediations"
 
     finding_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
@@ -17,3 +17,4 @@ class Remediation(BaseModel):
     root_cause: Mapped[str] = mapped_column(Text, nullable=False)
     recommended_steps: Mapped[str] = mapped_column(Text, nullable=False)
     payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="OPEN")

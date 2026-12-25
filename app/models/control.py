@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from sqlalchemy import Boolean, JSON, String, Text
+from sqlalchemy import Boolean, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import BaseModel, embedding_column
+from app.models.base import BaseModel, TenantMixin, embedding_column
 
 
-class Control(BaseModel):
+class Control(TenantMixin, BaseModel):
     __tablename__ = "controls"
+    __table_args__ = (UniqueConstraint("organization_id", "control_id", name="uq_control_org_code"),)
 
-    control_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    control_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     framework: Mapped[str] = mapped_column(String(64), nullable=False, default="NIST")

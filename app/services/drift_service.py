@@ -11,12 +11,16 @@ class DriftService:
         self.db = db
 
     def detect(self, evaluation: Evaluation) -> Drift | None:
+        existing = self.db.query(Drift).filter(Drift.current_evaluation_id == evaluation.id).first()
+        if existing:
+            return existing
         previous = (
             self.db.query(Evaluation)
             .filter(
                 Evaluation.control_id == evaluation.control_id,
                 Evaluation.asset_identifier == evaluation.asset_identifier,
                 Evaluation.id != evaluation.id,
+                Evaluation.evaluated_at <= evaluation.evaluated_at,
             )
             .order_by(Evaluation.evaluated_at.desc())
             .first()

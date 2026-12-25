@@ -5,10 +5,10 @@ from datetime import datetime
 from sqlalchemy import DateTime, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import BaseModel, embedding_column
+from app.models.base import BaseModel, TenantMixin, embedding_column
 
 
-class Evidence(BaseModel):
+class Evidence(TenantMixin, BaseModel):
     __tablename__ = "evidence"
 
     source_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

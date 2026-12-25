@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import hashlib
+import logging
 
 import numpy as np
 
@@ -11,6 +11,8 @@ except Exception:  # pragma: no cover
 
 from app.core.config import settings
 
+logger = logging.getLogger(__name__)
+
 
 class EmbeddingService:
     def __init__(self, model_name: str | None = None):
@@ -19,30 +21,19 @@ class EmbeddingService:
 
     def _ensure_model(self):
         if self.model is None and SentenceTransformer is not None:
-            self.model = SentenceTransformer(self.model_name)
+            self.model = SentenceTransformer(self.model_name, local_files_only=True)
 
-    def _fallback_embedding(self, text: str) -> list[float]:
-        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        values: list[float] = []
-        for index in range(384):
-            chunk = digest[(index * 2) % len(digest):(index * 2 + 2) % len(digest)]
-            if len(chunk) < 2:
-                chunk = digest
-            value = int(chunk, 16) / 255.0
-            values.append((value * 2.0) - 1.0)
-        return values
-
-    def embed_text(self, text: str) -> list[float]:
+    def embed_text(self, text: str) -> list[float] | None:
         if not text:
-            return self._fallback_embedding("")
+            return None
         try:
             self._ensure_model()
             if self.model is not None:
                 vector = self.model.encode(text, normalize_embeddings=True)
                 return np.asarray(vector, dtype=float).tolist()
         except Exception:
-            pass
-        return self._fallback_embedding(text)
+            logger.warning("Local embedding model unavailable; semantic mapping requires review")
+        return None
 
     def cosine_similarity(self, left: list[float], right: list[float]) -> float:
         if not left or not right or len(left) != len(right):

@@ -12,15 +12,16 @@ from app.services.mapping_service import MappingService
 from app.services.normalization_service import NormalizationService
 
 
-async def process_evidence(evidence_id: str):
+async def process_evidence(evidence_id: str, organization_id: str):
     db = SessionLocal()
+    db.info.update(tenant_scoped=True, organization_id=organization_id, role="admin")
     try:
         evidence = db.query(Evidence).filter(Evidence.id == evidence_id).first()
         if not evidence:
             return
         evidence.processing_status = "PROCESSING"
         db.commit()
-        AuditService(db).log_event("EVIDENCE_PROCESSING_STARTED", "EVIDENCE", evidence.id, {"source_name": evidence.source_name})
+        AuditService(db).log_event("EVIDENCE_PROCESSING_STARTED", "EVIDENCE", evidence.id)
 
         normalized = NormalizationService().normalize(evidence.evidence_type, evidence.raw_data)
         evidence.normalized_data = normalized
@@ -40,8 +41,15 @@ async def process_evidence(evidence_id: str):
             if drift:
                 AuditService(db).log_event("DRIFT_DETECTED", "DRIFT", drift.id, {"status": drift.current_status})
 
-        evidence.processing_status = "PROCESSED"
-        AuditService(db).log_event("EVIDENCE_PROCESSED", "EVIDENCE", evidence.id, {"status": "PROCESSED"})
+        evidence.processing_status = "PROCESSED" if evaluations else "NEEDS_MAPPING"
+        AuditService(db).log_event("EVIDENCE_PROCESSED", "EVIDENCE", evidence.id, {"status": evidence.processing_status})
         db.commit()
+    except Exception:
+        db.rollback()
+        evidence = db.query(Evidence).filter(Evidence.id == evidence_id).first()
+        if evidence is not None:
+            evidence.processing_status = "FAILED"
+            db.commit()
+        raise
     finally:
         db.close()

@@ -6,8 +6,8 @@ from app.core.constants import ALLOWLISTED_REMEDIATION_ACTIONS
 from app.demo.simulated_environment import SimulatedEnvironment
 from app.models.finding import Finding
 from app.models.remediation import Remediation
-from app.services.llm.fallback_provider import FallbackProvider
-from app.services.llm.ollama_provider import OllamaProvider
+from app.services.ai_assistance import AIAssistanceService
+from app.services.audit_service import AuditService
 
 
 class RemediationService:
@@ -33,20 +33,12 @@ class RemediationService:
         ])
 
     def generate_grounded_remediation(self, finding: Finding, control: object, evidence: object | None = None) -> dict:
-        context = self.format_context(finding, control, evidence)
-        provider = OllamaProvider()
-        try:
-            llm_output = provider.generate_remediation(context)
-        except Exception:
-            llm_output = FallbackProvider().generate_remediation(context)
-        lines = [line.strip() for line in llm_output.splitlines() if line.strip()]
-        explanation = lines[0] if lines else "The compliance status has been determined by the rule engine and the issue requires remediation."
-        root_cause = lines[1] if len(lines) > 1 else "The control failed against the evaluated evidence."
-        recommended_steps = "\n".join(lines[2:]) if len(lines) > 2 else "1. Apply the approved remediation 2. Re-collect evidence 3. Re-evaluate compliance."
+        result = AIAssistanceService().remediation(control=control, finding=finding)
         payload = {
-            "explanation": explanation,
-            "root_cause": root_cause,
-            "recommended_steps": recommended_steps,
+            "source": result.source,
+            "explanation": result.advice.explanation,
+            "root_cause": result.advice.root_cause,
+            "recommended_steps": "\n".join(result.advice.recommended_steps),
         }
         self.db.add(Remediation(
             finding_id=finding.id,
@@ -59,6 +51,7 @@ class RemediationService:
             payload=payload,
         ))
         self.db.commit()
+        AuditService(self.db).log_event("REMEDIATION_RECOMMENDED", "FINDING", finding.id, {"source": result.source})
         return payload
 
     def execute_allowlisted_action(self, finding: Finding, action: str) -> dict:
